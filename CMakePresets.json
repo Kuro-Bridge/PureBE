@@ -1,0 +1,89 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 29,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "core",
+            "displayName": "Core Portable (Release)",
+            "description": "仅构建零平台 API 的 core 静态库与单元测试，适用于任意 C++20 工具链",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/core",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "PUREBE_BUILD_TESTS": "ON",
+                "PUREBE_BUILD_ENDSTONE": "OFF",
+                "PUREBE_BUILD_LEVILAMINA": "OFF"
+            }
+        },
+        {
+            "name": "core-debug",
+            "displayName": "Core Portable (Debug)",
+            "description": "Debug 模式下构建 core 静态库与单元测试",
+            "inherits": "core",
+            "binaryDir": "${sourceDir}/build/core-debug",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "endstone",
+            "displayName": "Endstone Plugin (RelWithDebInfo)",
+            "description": "构建 core 与 Endstone C++ 插件薄壳（Windows 需 clang-cl/MSVC ABI）",
+            "inherits": "core",
+            "binaryDir": "${sourceDir}/build/endstone",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "PUREBE_BUILD_ENDSTONE": "ON"
+            }
+        },
+        {
+            "name": "levilamina",
+            "displayName": "LeviLamina Plugin (RelWithDebInfo)",
+            "description": "构建 core 与 LeviLamina C++ 插件薄壳（仅 Windows MSVC）",
+            "inherits": "core",
+            "binaryDir": "${sourceDir}/build/levilamina",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "PUREBE_BUILD_LEVILAMINA": "ON"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "core",
+            "configurePreset": "core"
+        },
+        {
+            "name": "core-debug",
+            "configurePreset": "core-debug"
+        },
+        {
+            "name": "endstone",
+            "configurePreset": "endstone"
+        },
+        {
+            "name": "levilamina",
+            "configurePreset": "levilamina"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "core",
+            "configurePreset": "core",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "core-debug",
+            "configurePreset": "core-debug",
+            "output": {
+                "outputOnFailure": true
+            }
+        }
+    ]
+}

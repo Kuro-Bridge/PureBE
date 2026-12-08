@@ -1,0 +1,25 @@
+[tasks.configure]
+description = "配置 core portable 构建目录"
+run = "cmake --preset core"
+
+[tasks.build]
+description = "编译 core 静态库与单元测试"
+depends = ["configure"]
+run = "cmake --build --preset core"
+
+[tasks.test]
+description = "运行 core 单元测试"
+depends = ["build"]
+run = "ctest --preset core"
+
+[tasks."build:quiet"]
+description = "静默门禁：配置、编译并运行全部测试"
+run = [
+    "cmake --preset core -Wno-dev",
+    "cmake --build --preset core",
+    "ctest --preset core --output-on-failure",
+]
+
+[tasks.fixtures]
+description = "从 npm @kuro-bridge/protocol 机械刷新协议金样本（需网络）"
+run = "bun run scripts/refresh-fixtures.ts"
