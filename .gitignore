@@ -4,8 +4,12 @@ out/
 .cache/
 dist-release/
 
-# IDE 与编辑器
-.vscode/
+# IDE 与编辑器（保留团队共享的 .vscode 配置）
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
 .idea/
 *.user
 *.suo

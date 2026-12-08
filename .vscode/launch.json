@@ -1,0 +1,47 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug: Standalone 独立宿主 (Core Debug)",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/core-debug/platforms/standalone/kurobridge_purebe_standalone.exe",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build: Core (Debug)"
+        },
+        {
+            "name": "Debug: 选定单元测试 (Core Debug)",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/core-debug/tests/${input:testTarget}.exe",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build: Core (Debug)"
+        },
+        {
+            "name": "Debug: CMake 当前活动目标",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${command:cmake.launchTargetPath}",
+            "args": [],
+            "cwd": "${workspaceFolder}"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "testTarget",
+            "type": "pickString",
+            "description": "选择要调试的 PureBE 单元测试可执行目标",
+            "options": [
+                "test_protocol_versions",
+                "test_fixtures_conformance",
+                "test_bridge_runtime",
+                "test_ws_server",
+                "test_business",
+                "test_standalone"
+            ],
+            "default": "test_bridge_runtime"
+        }
+    ]
+}
