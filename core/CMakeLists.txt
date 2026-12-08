@@ -1,7 +1,11 @@
 find_package(Threads REQUIRED)
 
 add_library(kurobridge_purebe_core STATIC
-    src/protocol/frame.cpp
+    src/protocol/frame_codec.cpp
+    src/protocol/inbound_frames.cpp
+    src/protocol/message_serialize.cpp
+    src/protocol/outbound_frames.cpp
+    src/server/client_connection.cpp
     src/server/command_output_chunker.cpp
     src/server/peer_session.cpp
     src/server/ws_codec.cpp
@@ -11,11 +15,14 @@ add_library(kurobridge_purebe_core STATIC
     src/business/bridge_runtime.cpp
     src/business/config_binding_store.cpp
     src/business/config_bootstrap.cpp
+    src/business/config_jsonc.cpp
     src/business/config_loader.cpp
     src/business/config_reload_report.cpp
+    src/business/config_sections.cpp
     src/business/forward_rules.cpp
     src/business/message_formatter.cpp
     src/business/whitelist_service.cpp
+    src/business/whitelist_state.cpp
 )
 
 add_library(kurobridge::purebe::core ALIAS kurobridge_purebe_core)

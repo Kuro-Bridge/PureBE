@@ -5,6 +5,49 @@
 
 namespace kurobridge::purebe::core::business {
 
+namespace {
+
+template <typename MakeBody>
+std::size_t broadcast_channel_event(server::WsServer* server_ptr,
+                                    const ConfigBindingStore& bindings, const ForwardRules& rules,
+                                    std::string_view event_type, std::string_view filter_content,
+                                    MakeBody&& make_body) {
+    if (server_ptr == nullptr) {
+        return 0U;
+    }
+
+    std::size_t total_delivered = 0U;
+    for (const auto& channel : bindings.bound_channels()) {
+        if (!rules.should_forward(ForwardContext{
+                .direction = ForwardDirection::GameToPlatform,
+                .channel = channel,
+                .event_type = event_type,
+                .content = filter_content,
+            })) {
+            continue;
+        }
+        total_delivered += server_ptr->broadcast(
+            protocol::FrameCodec::make_event(std::string(event_type), make_body(channel)));
+    }
+    return total_delivered;
+}
+
+std::size_t broadcast_global_event(server::WsServer* server_ptr, const ForwardRules& rules,
+                                   std::string_view event_type, nlohmann::json body) {
+    if (server_ptr == nullptr || !rules.should_forward(ForwardContext{
+                                     .direction = ForwardDirection::GameToPlatform,
+                                     .channel = {},
+                                     .event_type = event_type,
+                                     .content = {},
+                                 })) {
+        return 0U;
+    }
+    return server_ptr->broadcast(
+        protocol::FrameCodec::make_event(std::string(event_type), std::move(body)));
+}
+
+} // namespace
+
 BridgeRelay::BridgeRelay(PlatformAdapter& adapter, ConfigBindingStore& bindings,
                          std::shared_ptr<ForwardRules> rules, std::shared_ptr<AdminTable> admins,
                          std::shared_ptr<MessageFormatter> formatter, server::KbLogger& logger)
@@ -186,27 +229,16 @@ std::size_t BridgeRelay::on_player_chat(std::string_view player_name, std::strin
 
     const std::string formatted =
         current_formatter->format_game_chat(player_name, content, server_id);
-    std::size_t total_delivered = 0U;
-    const auto channels = bindings_.bound_channels();
-    for (const auto& channel : channels) {
-        if (!current_rules->should_forward(ForwardContext{
-                .direction = ForwardDirection::GameToPlatform,
+    return broadcast_channel_event(
+        server_ptr, bindings_, *current_rules, "chat", content, [&](const std::string& channel) {
+            protocol::GameChatBody body{
                 .channel = channel,
-                .event_type = "chat",
-                .content = content,
-            })) {
-            continue;
-        }
-        protocol::GameChatBody body{
-            .channel = channel,
-            .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
-            .content = formatted,
-            .meta = make_meta(server_id),
-        };
-        total_delivered += server_ptr->broadcast(
-            protocol::FrameCodec::make_event("chat", protocol::to_json(body)));
-    }
-    return total_delivered;
+                .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
+                .content = formatted,
+                .meta = make_meta(server_id),
+            };
+            return protocol::to_json(body);
+        });
 }
 
 std::size_t BridgeRelay::on_player_join(std::string_view player_name,
@@ -220,29 +252,15 @@ std::size_t BridgeRelay::on_player_join(std::string_view player_name,
         current_rules = rules_;
         server_id = server_id_;
     }
-    if (server_ptr == nullptr) {
-        return 0U;
-    }
-
-    std::size_t total_delivered = 0U;
-    for (const auto& channel : bindings_.bound_channels()) {
-        if (!current_rules->should_forward(ForwardContext{
-                .direction = ForwardDirection::GameToPlatform,
+    return broadcast_channel_event(
+        server_ptr, bindings_, *current_rules, "join", {}, [&](const std::string& channel) {
+            protocol::JoinBody body{
                 .channel = channel,
-                .event_type = "join",
-                .content = {},
-            })) {
-            continue;
-        }
-        protocol::JoinBody body{
-            .channel = channel,
-            .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
-            .meta = make_meta(server_id),
-        };
-        total_delivered += server_ptr->broadcast(
-            protocol::FrameCodec::make_event("join", protocol::to_json(body)));
-    }
-    return total_delivered;
+                .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
+                .meta = make_meta(server_id),
+            };
+            return protocol::to_json(body);
+        });
 }
 
 std::size_t BridgeRelay::on_player_leave(std::string_view player_name,
@@ -265,25 +283,15 @@ std::size_t BridgeRelay::on_player_leave(std::string_view player_name,
         return 0U;
     }
 
-    std::size_t total_delivered = 0U;
-    for (const auto& channel : bindings_.bound_channels()) {
-        if (!current_rules->should_forward(ForwardContext{
-                .direction = ForwardDirection::GameToPlatform,
+    return broadcast_channel_event(
+        server_ptr, bindings_, *current_rules, "leave", {}, [&](const std::string& channel) {
+            protocol::LeaveBody body{
                 .channel = channel,
-                .event_type = "leave",
-                .content = {},
-            })) {
-            continue;
-        }
-        protocol::LeaveBody body{
-            .channel = channel,
-            .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
-            .meta = make_meta(server_id),
-        };
-        total_delivered += server_ptr->broadcast(
-            protocol::FrameCodec::make_event("leave", protocol::to_json(body)));
-    }
-    return total_delivered;
+                .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
+                .meta = make_meta(server_id),
+            };
+            return protocol::to_json(body);
+        });
 }
 
 std::size_t BridgeRelay::on_player_death(std::string_view player_name, std::string_view message,
@@ -297,30 +305,16 @@ std::size_t BridgeRelay::on_player_death(std::string_view player_name, std::stri
         current_rules = rules_;
         server_id = server_id_;
     }
-    if (server_ptr == nullptr) {
-        return 0U;
-    }
-
-    std::size_t total_delivered = 0U;
-    for (const auto& channel : bindings_.bound_channels()) {
-        if (!current_rules->should_forward(ForwardContext{
-                .direction = ForwardDirection::GameToPlatform,
+    return broadcast_channel_event(
+        server_ptr, bindings_, *current_rules, "death", message, [&](const std::string& channel) {
+            protocol::DeathBody body{
                 .channel = channel,
-                .event_type = "death",
-                .content = message,
-            })) {
-            continue;
-        }
-        protocol::DeathBody body{
-            .channel = channel,
-            .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
-            .message = std::string(message),
-            .meta = make_meta(server_id),
-        };
-        total_delivered += server_ptr->broadcast(
-            protocol::FrameCodec::make_event("death", protocol::to_json(body)));
-    }
-    return total_delivered;
+                .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
+                .message = std::string(message),
+                .meta = make_meta(server_id),
+            };
+            return protocol::to_json(body);
+        });
 }
 
 std::size_t BridgeRelay::on_player_kick(std::string_view player_name, std::string_view reason,
@@ -337,31 +331,17 @@ std::size_t BridgeRelay::on_player_kick(std::string_view player_name, std::strin
     }
 
     current_rules->record_kick(player_name);
-    if (server_ptr == nullptr) {
-        return 0U;
-    }
-
-    std::size_t total_delivered = 0U;
-    for (const auto& channel : bindings_.bound_channels()) {
-        if (!current_rules->should_forward(ForwardContext{
-                .direction = ForwardDirection::GameToPlatform,
+    return broadcast_channel_event(
+        server_ptr, bindings_, *current_rules, "kick", reason, [&](const std::string& channel) {
+            protocol::KickBody body{
                 .channel = channel,
-                .event_type = "kick",
-                .content = reason,
-            })) {
-            continue;
-        }
-        protocol::KickBody body{
-            .channel = channel,
-            .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
-            .reason = std::string(reason),
-            .operator_name = operator_name,
-            .meta = make_meta(server_id),
-        };
-        total_delivered += server_ptr->broadcast(
-            protocol::FrameCodec::make_event("kick", protocol::to_json(body)));
-    }
-    return total_delivered;
+                .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
+                .reason = std::string(reason),
+                .operator_name = operator_name,
+                .meta = make_meta(server_id),
+            };
+            return protocol::to_json(body);
+        });
 }
 
 std::size_t BridgeRelay::on_player_ban(std::string_view player_name, std::string_view reason,
@@ -378,31 +358,17 @@ std::size_t BridgeRelay::on_player_ban(std::string_view player_name, std::string
     }
 
     current_rules->record_kick(player_name);
-    if (server_ptr == nullptr) {
-        return 0U;
-    }
-
-    std::size_t total_delivered = 0U;
-    for (const auto& channel : bindings_.bound_channels()) {
-        if (!current_rules->should_forward(ForwardContext{
-                .direction = ForwardDirection::GameToPlatform,
+    return broadcast_channel_event(
+        server_ptr, bindings_, *current_rules, "ban", reason, [&](const std::string& channel) {
+            protocol::BanBody body{
                 .channel = channel,
-                .event_type = "ban",
-                .content = reason,
-            })) {
-            continue;
-        }
-        protocol::BanBody body{
-            .channel = channel,
-            .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
-            .reason = std::string(reason),
-            .operator_name = operator_name,
-            .meta = make_meta(server_id),
-        };
-        total_delivered +=
-            server_ptr->broadcast(protocol::FrameCodec::make_event("ban", protocol::to_json(body)));
-    }
-    return total_delivered;
+                .player = {.player_name = std::string(player_name), .player_uuid = player_uuid},
+                .reason = std::string(reason),
+                .operator_name = operator_name,
+                .meta = make_meta(server_id),
+            };
+            return protocol::to_json(body);
+        });
 }
 
 std::size_t BridgeRelay::push_status(const protocol::StatusSnapshot& snapshot) {
@@ -416,21 +382,11 @@ std::size_t BridgeRelay::push_status(const protocol::StatusSnapshot& snapshot) {
         current_rules = rules_;
         server_id = server_id_;
     }
-    if (server_ptr == nullptr || !current_rules->should_forward(ForwardContext{
-                                     .direction = ForwardDirection::GameToPlatform,
-                                     .channel = {},
-                                     .event_type = "status",
-                                     .content = {},
-                                 })) {
-        return 0U;
-    }
-
     protocol::StatusBody body{
         .snapshot = snapshot,
         .meta = make_meta(server_id),
     };
-    return server_ptr->broadcast(
-        protocol::FrameCodec::make_event("status", protocol::to_json(body)));
+    return broadcast_global_event(server_ptr, *current_rules, "status", protocol::to_json(body));
 }
 
 std::size_t BridgeRelay::broadcast_server_start() {
@@ -443,18 +399,9 @@ std::size_t BridgeRelay::broadcast_server_start() {
         current_rules = rules_;
         server_id = server_id_;
     }
-    if (server_ptr == nullptr || !current_rules->should_forward(ForwardContext{
-                                     .direction = ForwardDirection::GameToPlatform,
-                                     .channel = {},
-                                     .event_type = "server_start",
-                                     .content = {},
-                                 })) {
-        return 0U;
-    }
-
     protocol::ServerLifecycleBody body{.meta = make_meta(server_id)};
-    return server_ptr->broadcast(
-        protocol::FrameCodec::make_event("server_start", protocol::to_json(body)));
+    return broadcast_global_event(server_ptr, *current_rules, "server_start",
+                                  protocol::to_json(body));
 }
 
 std::size_t BridgeRelay::broadcast_server_stop() {
@@ -467,18 +414,9 @@ std::size_t BridgeRelay::broadcast_server_stop() {
         current_rules = rules_;
         server_id = server_id_;
     }
-    if (server_ptr == nullptr || !current_rules->should_forward(ForwardContext{
-                                     .direction = ForwardDirection::GameToPlatform,
-                                     .channel = {},
-                                     .event_type = "server_stop",
-                                     .content = {},
-                                 })) {
-        return 0U;
-    }
-
     protocol::ServerLifecycleBody body{.meta = make_meta(server_id)};
-    return server_ptr->broadcast(
-        protocol::FrameCodec::make_event("server_stop", protocol::to_json(body)));
+    return broadcast_global_event(server_ptr, *current_rules, "server_stop",
+                                  protocol::to_json(body));
 }
 
 std::size_t BridgeRelay::broadcast_bindings_updated() {
