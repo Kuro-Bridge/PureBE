@@ -70,17 +70,23 @@ async function main(): Promise<void> {
         }
     }
 
-    await mkdir(targetDir, { recursive: true });
-    for (const entry of await readdir(extractedFixtures, { withFileTypes: true })) {
-        if (entry.isFile()) {
-            const src = join(extractedFixtures, entry.name);
-            const dst = join(targetDir, entry.name);
-            await Bun.write(dst, Bun.file(src));
-        }
-    }
+    await copyDirRecursive(extractedFixtures, targetDir);
 
     await rm(tempDir, { recursive: true, force: true });
     console.log(`金样本已刷新至 tests/fixtures/${minorDir}/`);
+}
+
+async function copyDirRecursive(srcDir: string, dstDir: string): Promise<void> {
+    await mkdir(dstDir, { recursive: true });
+    for (const entry of await readdir(srcDir, { withFileTypes: true })) {
+        const src = join(srcDir, entry.name);
+        const dst = join(dstDir, entry.name);
+        if (entry.isDirectory()) {
+            await copyDirRecursive(src, dst);
+        } else if (entry.isFile()) {
+            await Bun.write(dst, Bun.file(src));
+        }
+    }
 }
 
 await main();

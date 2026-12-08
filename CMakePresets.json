@@ -15,6 +15,7 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
                 "PUREBE_BUILD_TESTS": "ON",
+                "PUREBE_BUILD_STANDALONE": "ON",
                 "PUREBE_BUILD_ENDSTONE": "OFF",
                 "PUREBE_BUILD_LEVILAMINA": "OFF"
             }

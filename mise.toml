@@ -23,3 +23,7 @@ run = [
 [tasks.fixtures]
 description = "从 npm @kuro-bridge/protocol 机械刷新协议金样本（需网络）"
 run = "bun run scripts/refresh-fixtures.ts"
+
+[tasks.format]
+description = "格式化自研 C++ 源码（跳过 core/third_party）"
+run = "bun run scripts/format.ts"
